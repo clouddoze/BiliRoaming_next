@@ -51,6 +51,11 @@ object BiliRoamingApi {
     private const val THAILAND_PATH_SEARCH = "/intl/gateway/v2/app/search/type"
     private const val THAILAND_PATH_SEASON = "/intl/gateway/v2/ogv/view/app/season"
 
+    // 泰区搜索接口返回的 bstar:// 链接宿主不认识，需要转成主站番剧播放链接。
+    // 目前线上只见到 bstar://pgc/season/<id>（data.items[].uri）；如果上游新增其它 bstar:// 可点击格式
+    // （例如剧集链接），需要在这里补充对应的正则与改写规则，否则点击仍会无法匹配路由。
+    private val THAILAND_SEASON_URI_REGEX = Regex("""bstar://pgc/season/(\d+)""")
+
     const val overseaTestParams =
         "cid=120453316&ep_id=285145&otype=json&fnval=16&module=pgc&platform=android&test=true"
     const val mainlandTestParams =
@@ -235,10 +240,15 @@ object BiliRoamingApi {
                 )
             )
             .toString()
-        return getContent(uri)?.replace(
-            "bstar://bangumi/season/",
-            "https://bangumi.bilibili.com/anime/"
-        )
+        return getContent(uri)
+            ?.replace(
+                "bstar://bangumi/season/",
+                "https://bangumi.bilibili.com/anime/"
+            )
+            ?.replace(THAILAND_SEASON_URI_REGEX) { match ->
+                // 转成主站番剧播放链接，点击后由 BLRouter 进入详情页，再回退到泰区解析服务器。
+                "https://www.bilibili.com/bangumi/play/ss${match.groupValues[1]}/"
+            }
     }
 
     @JvmStatic
